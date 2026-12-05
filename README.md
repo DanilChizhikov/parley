@@ -198,9 +198,12 @@ The local agent reads project instruction files such as `CLAUDE.md`, `AGENTS.md`
 ### Permission Modes
 | Mode | Behaviour |
 |---|---|
-| Manual | Registered tools require approval. Native Codex uses a read-only sandbox and requests approval for changes |
+| Ask before edits | Reads can run without approval. Edits and commands ask first |
 | Accept edits | Registered reads and file edits inside the project run without asking |
 | Plan | Read-only exploration; the agent finishes with a plan for you to review |
+| Auto (Claude Code) | Claude's native classifier handles native tool permissions |
+| Bypass permissions | Commands and edits run without asking after you confirm the mode change |
+| Don't ask | Actions that need approval are denied |
 
 Use **Allow Unity tools in this chat** in the permission menu to grant access to editor tools.
 
@@ -208,7 +211,7 @@ Use **Allow Unity tools in this chat** in the permission menu to grant access to
 When the agent calls `AskUserQuestion`, a card shows each question with its options. Questions can be single or
 multiple choice, include an *Other* field, and show option previews when the model provides them. You can also reply
 in your own words instead. In plan mode the agent presents its plan with `ExitPlanMode`. You can **Approve ·
-auto-accept edits**, **Approve · review each edit**, or **Keep planning** with
+auto-accept edits**, **Approve · review each edit**, **Approve · bypass permissions** when supported, or **Keep planning** with
 feedback. The latest plan stays in the side panel.
 
 ### Unity Tools

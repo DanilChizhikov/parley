@@ -86,6 +86,20 @@ namespace DTech.Parley.Editor.Agents
             ? LocalPresets.DefaultBaseUrl(profile.Preset)
             : profile.LocalBaseUrl;
 
+        public async Task<BackendModelCatalog> ReadCliModelsAsync(CancellationToken cancellationToken)
+        {
+            var selection = ((string)null, (string)null, (string)null);
+            await using PortableBackend backend = await CreateAsync(selection, cancellationToken);
+            string workingDirectory = ProjectPaths.Root;
+            if (backend is global::Parley.Core.Claude.ClaudeCodeBackend claude)
+            {
+                return await claude.ReadModelsAsync(workingDirectory, cancellationToken);
+            }
+
+            var codex = (global::Parley.Core.Codex.CodexBackend)backend;
+            return await codex.ReadModelsAsync(workingDirectory, cancellationToken);
+        }
+
         private PortableBackend CreateCodex(string executable, (string Model, string Effort, string Instructions) selection)
         {
             CodexApiKey apiKey = null;

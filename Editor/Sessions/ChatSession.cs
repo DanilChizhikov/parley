@@ -243,7 +243,7 @@ namespace DTech.Parley.Editor.Sessions
 			return string.Equals((text ?? string.Empty).Trim(), "/" + ClearCommandName, StringComparison.OrdinalIgnoreCase);
 		}
 
-		public async Task EnsureStartedAsync()
+		public async Task EnsureStartedAsync(bool waitForStartup = false)
 		{
 			if (_disposed)
 			{
@@ -253,6 +253,20 @@ namespace DTech.Parley.Editor.Sessions
 			if (!IsPreview && EditorApplication.isPlayingOrWillChangePlaymode)
 			{
 				AddNotice(NoticeLevel.Warning, "Return to Edit Mode before starting an agent.");
+				return;
+			}
+
+			Task startup = _startup;
+			if (waitForStartup && startup != null)
+			{
+				try
+				{
+					await startup;
+				}
+				catch (Exception)
+				{
+				}
+
 				return;
 			}
 

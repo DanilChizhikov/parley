@@ -55,7 +55,7 @@ namespace DTech.Parley.Editor.Agents
             _followUp = host.FollowUp;
             _model = profile.Model;
             _effort = profile.Effort;
-            Mode = CorePermissionModes.Normalize(record.Mode);
+            Mode = CorePermissionModes.Normalize(record.Mode, profile);
             _sessionId = record.BackendSessionId;
             _secrets = new CoreSecretStore(SecretStores.Default);
             _factory = new CoreBackendFactory(profile, _secrets);
@@ -72,7 +72,7 @@ namespace DTech.Parley.Editor.Agents
             }
 
             BackendCapabilities capabilities = new () { Account = _profile.Name };
-            capabilities.Modes.AddRange(new[] { PermissionMode.Default, PermissionMode.AcceptEdits, PermissionMode.Plan });
+            capabilities.Modes.AddRange(CorePermissionModes.Available(_profile));
             if (_profile.Kind == ProfileKind.Local)
             {
                 string url = CoreBackendFactory.LocalBaseUrl(_profile);
@@ -101,11 +101,29 @@ namespace DTech.Parley.Editor.Agents
             }
             else
             {
-                capabilities.Efforts.AddRange(new[] { "low", "medium", "high" });
-                if (!string.IsNullOrWhiteSpace(_model))
+                try
                 {
-                    capabilities.Models.Add(new ModelOption { Value = _model, DisplayName = _model });
+                    BackendModelCatalog catalog = await _factory.ReadCliModelsAsync(token);
+                    foreach (BackendModel model in catalog.Models)
+                    {
+                        capabilities.Models.Add(new ModelOption
+                        {
+                            Value = model.Id, DisplayName = model.DisplayName, Description = model.Description
+                        });
+                    }
+
+                    capabilities.Efforts.AddRange(catalog.ReasoningEfforts);
                 }
+                catch (Exception error) when (!token.IsCancellationRequested)
+                {
+                    string reason = error is AgentBackendException ? " " + error.Message : string.Empty;
+                    _sink.Notice(NoticeLevel.Warning, "Could not load models for " + _profile.Name + "." + reason);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_model) && !capabilities.Models.Any(model => model.Value == _model))
+            {
+                capabilities.Models.Add(new ModelOption { Value = _model, DisplayName = _model });
             }
 
             token.ThrowIfCancellationRequested();
@@ -184,13 +202,14 @@ namespace DTech.Parley.Editor.Agents
 
         public void SetPermissionMode(PermissionMode mode)
         {
-            PermissionMode next = CorePermissionModes.Normalize(mode);
+            PermissionMode next = CorePermissionModes.Normalize(mode, _profile);
             if (next == Mode)
             {
                 return;
             }
 
-            if (next == PermissionMode.Plan || (Mode == PermissionMode.AcceptEdits && next == PermissionMode.Default))
+            if (next is PermissionMode.Plan or PermissionMode.DontAsk || Mode == PermissionMode.BypassPermissions ||
+                (Mode == PermissionMode.AcceptEdits && next == PermissionMode.Default))
             {
                 Interrupt();
             }
@@ -301,7 +320,7 @@ namespace DTech.Parley.Editor.Agents
                 await ReleaseAsync();
             }
 
-            if (Mode != PermissionMode.Plan)
+            if (Mode is not (PermissionMode.Plan or PermissionMode.DontAsk))
             {
                 await _tools.RefreshMcpAsync(Mode, token);
                 RefreshMcpStatus();
@@ -329,7 +348,8 @@ namespace DTech.Parley.Editor.Agents
                 _access = access;
                 _policy = new SessionToolPolicy(access, registry, _tools)
                 {
-                    UnityGranted = _record.UnityToolsGranted && ParleyProjectSettings.instance.UnityToolsEnabled
+                    UnityGranted = _record.UnityToolsGranted && ParleyProjectSettings.instance.UnityToolsEnabled,
+                    UseLegacyPermissionModes = true
                 };
                 _session = new AgentSession(backend, _host, access.CreateBinding());
                 _refresh = false;

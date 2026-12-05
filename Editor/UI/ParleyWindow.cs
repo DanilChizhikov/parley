@@ -35,13 +35,6 @@ namespace DTech.Parley.Editor.UI
         
         private static readonly Vector2 _minWindowSize = new Vector2(360.0f, 320.0f);
 
-        private static readonly PermissionMode[] _agentModes =
-        {
-            PermissionMode.Default,
-            PermissionMode.AcceptEdits,
-            PermissionMode.Plan,
-        };
-
         private ChatSession _session;
         private IChatTabManager _tabs;
         private ChatTabManager _previewTabs;
@@ -542,14 +535,20 @@ namespace DTech.Parley.Editor.UI
             menu.DropDown(_profileButton.worldBound);
         }
 
-        private void ShowModelMenu()
+        private async void ShowModelMenu()
         {
             if (_session == null)
             {
                 return;
             }
 
-            _ = _session.EnsureStartedAsync();
+            ChatSession session = _session;
+            await session.EnsureStartedAsync(waitForStartup: true);
+            if (_session != session)
+            {
+                return;
+            }
+
             GenericMenu menu = new GenericMenu();
             menu.AddItem(new GUIContent("Default"), string.IsNullOrEmpty(_session.Model), () => _session.SetModel(null));
             IReadOnlyList<ModelOption> models = _session.Capabilities.Models;
@@ -578,7 +577,7 @@ namespace DTech.Parley.Editor.UI
             IReadOnlyList<PermissionMode> modes = _session.Capabilities.Modes;
             if (modes.Count == 0)
             {
-                modes = _agentModes;
+                modes = CorePermissionModes.Available(_session.Profile);
             }
 
             GenericMenu menu = new GenericMenu();
