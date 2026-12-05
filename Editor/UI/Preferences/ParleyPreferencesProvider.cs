@@ -38,7 +38,33 @@ namespace DTech.Parley.Editor.UI
             scroll.Add(BuildProject());
             VisualElement profiles = Section("Profiles", "Secrets are stored in " + SecretStores.Default.Description + ", never in project files.");
             profiles.Add(new ProfileListSection());
+            if (LegacyCredentialMigration.HasSource)
+            {
+                profiles.Add(new Button(ImportLegacyCredentials) { text = "Import legacy secrets into the keychain" });
+            }
+
             scroll.Add(profiles);
+        }
+
+        private static void ImportLegacyCredentials()
+        {
+            if (!EditorUtility.DisplayDialog("Import legacy secrets",
+                "Copy stored credentials to the system keychain. Existing keychain entries and the original file are kept.",
+                "Import", "Cancel"))
+            {
+                return;
+            }
+
+            try
+            {
+                var result = LegacyCredentialMigration.Import(SecretStores.Default);
+                EditorUtility.DisplayDialog("Import legacy secrets",
+                    $"Imported {result.Imported}. Failed to import {result.Failed}.", "OK");
+            }
+            catch (Exception)
+            {
+                EditorUtility.DisplayDialog("Import legacy secrets", "The credential file could not be imported.", "OK");
+            }
         }
 
         private static VisualElement BuildGeneral()
