@@ -78,6 +78,10 @@ To pin a release, add its tag: `https://github.com/DanilChizhikov/parley.git#v0.
 
 Parley depends on `com.unity.nuget.newtonsoft-json`; Unity installs it automatically.
 
+The package includes an Editor-only Parley Core assembly. A `.unitypackage` import also requires
+`com.unity.nuget.newtonsoft-json` 3.2.1 in the target project. See [Core integration](Documentation~/core-integration.md)
+for the pinned build, history migration and credential import.
+
 ## Features
 - Claude Code backend over the Agent SDK control protocol: tool permission requests, `AskUserQuestion`,
   `ExitPlanMode` plan review, interrupts, permission mode and model switching, and context usage
@@ -194,29 +198,18 @@ The local agent reads project instruction files such as `CLAUDE.md`, `AGENTS.md`
 ### Permission Modes
 | Mode | Behaviour |
 |---|---|
-| Ask before edits | Reads run freely; edits, shell commands and network calls ask first |
-| Accept edits | File edits inside the project run without asking |
+| Manual | Registered tools require approval. Native Codex uses a read-only sandbox and requests approval for changes |
+| Accept edits | Registered reads and file edits inside the project run without asking |
 | Plan | Read-only exploration; the agent finishes with a plan for you to review |
-| Auto (Claude Code) | Claude Code's classifier decides |
-| Bypass permissions | Everything runs without asking. Parley asks you to confirm before switching |
-| Don't ask | Anything that would ask is denied |
 
-For Codex, each mode maps to an approval policy and a sandbox: *Ask before edits* and *Plan* run read-only, *Accept
-edits* allows writes inside the workspace, and *Bypass permissions* gives full access. Codex has no *Auto* mode.
-
-A permission card offers **Allow once**, **Always allow**, **Deny**, or **Deny with feedback**. For Claude Code,
-**Always allow** applies Claude's suggested rule. For local models, it remembers the rule for this project: a command
-prefix, file edits, or a host. The rule is shown on the button.
+Use **Allow Unity tools in this chat** in the permission menu to grant access to editor tools.
 
 ### Questions and Plans
 When the agent calls `AskUserQuestion`, a card shows each question with its options. Questions can be single or
 multiple choice, include an *Other* field, and show option previews when the model provides them. You can also reply
 in your own words instead. In plan mode the agent presents its plan with `ExitPlanMode`. You can **Approve ·
-auto-accept edits**, **Approve · review each edit**, **Approve · bypass permissions**, or **Keep planning** with
+auto-accept edits**, **Approve · review each edit**, or **Keep planning** with
 feedback. The latest plan stays in the side panel.
-
-When Claude Code runs in restricted mode (`CLAUDE_CODE_RESTRICTED=1` or `--restricted`), Parley hides the *Bypass
-permissions* mode and the matching plan button.
 
 ### Unity Tools
 | Tool | Purpose |
