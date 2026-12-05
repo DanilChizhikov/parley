@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Threading;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 
@@ -28,6 +29,38 @@ namespace DTech.Parley.Editor
 			{
 				Queue.Enqueue(action);
 			}
+		}
+
+		public static async Task InvokeAsync(Action action, CancellationToken token)
+		{
+			token.ThrowIfCancellationRequested();
+			if (IsCurrent)
+			{
+				action();
+				return;
+			}
+
+			TaskCompletionSource<bool> completion = new (TaskCreationOptions.RunContinuationsAsynchronously);
+			using CancellationTokenRegistration registration = token.Register(() => completion.TrySetCanceled());
+			Post(() =>
+			{
+				if (token.IsCancellationRequested)
+				{
+					completion.TrySetCanceled();
+					return;
+				}
+
+				try
+				{
+					action();
+					completion.TrySetResult(true);
+				}
+				catch (Exception error)
+				{
+					completion.TrySetException(error);
+				}
+			});
+			await completion.Task;
 		}
 
 		private static void Drain()
