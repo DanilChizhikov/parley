@@ -24,6 +24,7 @@ namespace DTech.Parley.Editor.Agents
         private readonly Action<string> _followUp;
         private readonly CoreSessionHost _host;
         private readonly CoreBackendFactory _factory;
+        private readonly CorePlanLimits _limits;
         private readonly CoreSessionHistory _history;
         private readonly CoreToolRuntime _tools;
         private readonly CoreSecretStore _secrets;
@@ -59,7 +60,8 @@ namespace DTech.Parley.Editor.Agents
             _sessionId = record.BackendSessionId;
             _secrets = new CoreSecretStore(SecretStores.Default);
             _factory = new CoreBackendFactory(profile, _secrets);
-            _host = new CoreSessionHost(_sink, SessionChanged, () => Mode);
+            _limits = new CorePlanLimits(_factory.ReadPlanLimitsAsync, _sink.RateLimitsChanged);
+            _host = new CoreSessionHost(_sink, SessionChanged, () => Mode, _limits);
             _history = new CoreSessionHistory(ProjectPaths.Root);
             _tools = new CoreToolRuntime(host.Tools, _host, SetPermissionMode);
         }
@@ -130,6 +132,7 @@ namespace DTech.Parley.Editor.Agents
             IsRunning = true;
             _sink.CapabilitiesChanged(capabilities);
             _sink.SessionStarted(new SessionInfo { SessionId = _sessionId, Model = _model, Mode = Mode, Cwd = ProjectPaths.Root });
+            RefreshRateLimits();
         }
 
         public async Task SendAsync(UserTurn turn, CancellationToken token)
@@ -280,6 +283,10 @@ namespace DTech.Parley.Editor.Agents
 
         public void RefreshRateLimits()
         {
+            if (_profile.Kind != ProfileKind.Local)
+            {
+                _ = _limits.RefreshAsync();
+            }
         }
 
         public void Dispose()
@@ -290,6 +297,7 @@ namespace DTech.Parley.Editor.Agents
             }
 
             _disposed = true;
+            _limits.Dispose();
             Interrupt();
             _host.Close();
             _disposal = DisposeAsync();

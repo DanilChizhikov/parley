@@ -372,6 +372,11 @@ namespace DTech.Parley.Editor.UI
             _session.OnStateChanged += MarkDirty;
             _session.OnRequestRaised += RequestRaisedHandler;
             BindViews();
+            if (_session.Backend.IsRunning)
+            {
+                _session.RefreshRateLimits();
+            }
+
             _ = _session.EnsureStartedAsync();
         }
 

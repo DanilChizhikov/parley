@@ -14,19 +14,22 @@ namespace DTech.Parley.Editor.Agents
         private readonly IAgentSink _sink;
         private readonly Action<string> _sessionChanged;
         private readonly Func<PermissionMode> _mode;
+        private readonly CorePlanLimits _limits;
         private readonly Dictionary<string, TaskCompletionSource<Decision>> _approvals = new ();
         private string _streamKey;
         private BlockKind _streamKind;
         private Guid _turn;
+        private TurnResult _turnResult;
         private bool _disposed;
 
         public Decision PlanDecision { get; private set; }
 
-        public CoreSessionHost(IAgentSink sink, Action<string> sessionChanged, Func<PermissionMode> mode)
+        public CoreSessionHost(IAgentSink sink, Action<string> sessionChanged, Func<PermissionMode> mode, CorePlanLimits limits)
         {
             _sink = sink;
             _sessionChanged = sessionChanged;
             _mode = mode;
+            _limits = limits;
         }
 
         public ValueTask PublishAsync(SessionEvent message)
@@ -124,6 +127,7 @@ namespace DTech.Parley.Editor.Agents
             {
                 case TurnStarted started:
                     _turn = started.TurnId;
+                    _turnResult = new TurnResult();
                     PlanDecision = null;
                     break;
                 case BackendEventReceived received:
@@ -138,12 +142,12 @@ namespace DTech.Parley.Editor.Agents
                         _sink.Notice(NoticeLevel.Warning, "Turn failed (" + finished.ErrorCode + ").");
                     }
 
-                    _sink.TurnCompleted(new TurnResult
-                    {
-                        IsError = failed,
-                        Subtype = cancelled ? "interrupted" : failed ? "error" : "success",
-                        ResultText = finished.ErrorCode
-                    });
+                    TurnResult result = _turnResult ?? new TurnResult();
+                    _turnResult = null;
+                    result.IsError = failed;
+                    result.Subtype = cancelled ? "interrupted" : failed ? "error" : "success";
+                    result.ResultText = finished.ErrorCode;
+                    _sink.TurnCompleted(result);
                     break;
             }
         }
@@ -176,7 +180,13 @@ namespace DTech.Parley.Editor.Agents
                     _sink.ToolResult(new ToolResultRequest(tool.CallId, tool.Result, tool.IsError, ReadStructured(tool.Result)));
                     break;
                 case global::Parley.Core.UsageReported usage:
-                    _sink.UsageReported(new UsageReport(_turn.ToString(), null, null, usage.InputTokens, 0, 0, usage.OutputTokens, 0));
+                    ReportUsage(usage);
+                    break;
+                case ContextUsageReported context:
+                    _sink.ContextUsage(context.UsedTokens, context.WindowTokens);
+                    break;
+                case PlanLimitsReported limits:
+                    _limits.Report(limits);
                     break;
                 case BackendNotice notice:
                     _sink.Notice(NoticeLevel.Warning, notice.Message);
@@ -188,6 +198,18 @@ namespace DTech.Parley.Editor.Agents
                     }
                     break;
             }
+        }
+
+        private void ReportUsage(global::Parley.Core.UsageReported usage)
+        {
+            long input = usage.InputIncludesCachedTokens ? Math.Max(0, usage.InputTokens - usage.CacheReadTokens) : usage.InputTokens;
+            _turnResult.InputTokens += input;
+            _turnResult.CacheCreationTokens += usage.CacheWriteTokens;
+            _turnResult.CacheReadTokens += usage.CacheReadTokens;
+            _turnResult.OutputTokens += usage.OutputTokens;
+            UsageReport report = new (null, null, null, input, usage.CacheWriteTokens, usage.CacheReadTokens,
+                usage.OutputTokens, usage.ReasoningTokens);
+            _sink.UsageReported(report);
         }
 
         private void Stream(BlockKind kind, string text)

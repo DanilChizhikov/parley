@@ -44,6 +44,7 @@ namespace DTech.Parley.Editor.Agents
                     {
                         Model = selection.Model,
                         Effort = selection.Effort,
+                        ReportContextUsage = true,
                         Authentication = BuildClaudeProfile()
                     };
                     return new global::Parley.Core.Claude.ClaudeCodeBackend(_processes, options, _secrets);
@@ -98,6 +99,26 @@ namespace DTech.Parley.Editor.Agents
 
             var codex = (global::Parley.Core.Codex.CodexBackend)backend;
             return await codex.ReadModelsAsync(workingDirectory, cancellationToken);
+        }
+
+        public async Task<PlanLimitsReported> ReadPlanLimitsAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_profile.Kind == ProfileKind.Codex && _profile.CodexAuthMethod == CodexAuthMethod.ApiKey)
+            {
+                return new PlanLimitsReported(null, null, Unavailable: true);
+            }
+
+            var selection = ((string)null, (string)null, (string)null);
+            await using PortableBackend backend = await CreateAsync(selection, cancellationToken);
+            string workingDirectory = ProjectPaths.Root;
+            if (backend is global::Parley.Core.Claude.ClaudeCodeBackend claude)
+            {
+                return await claude.ReadPlanLimitsAsync(workingDirectory, cancellationToken);
+            }
+
+            var codex = (global::Parley.Core.Codex.CodexBackend)backend;
+            return await codex.ReadPlanLimitsAsync(workingDirectory, cancellationToken);
         }
 
         private PortableBackend CreateCodex(string executable, (string Model, string Effort, string Instructions) selection)
