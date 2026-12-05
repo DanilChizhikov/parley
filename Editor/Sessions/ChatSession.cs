@@ -201,13 +201,8 @@ namespace DTech.Parley.Editor.Sessions
 
 		private IAgentBackend CreateBackend(ParleyProfile profile)
 		{
-			return profile.Kind switch
-			{
-				ProfileKind.ClaudeCode => new ClaudeCodeBackend(profile, this, CreateToolCatalog(false), Record.BackendSessionId ?? Record.ForkBackendSessionId, Record.Mode, Record.ForkBackendSessionId != null),
-				ProfileKind.Codex => new CodexBackend(profile, this, CreateToolCatalog(false), Record.BackendSessionId ?? Record.ForkBackendSessionId, Record.Mode, Record.ForkBackendSessionId != null),
-				ProfileKind.Local => new LocalAgentBackend(profile, this, CreateToolCatalog(true), Record.BackendSessionId, Record.LocalHistory, Record.Mode),
-				_ => throw new ArgumentOutOfRangeException(),
-			};
+			ToolCatalog catalog = CreateToolCatalog(profile.Kind == ProfileKind.Local);
+			return new Agents.CoreAgentBackend(profile, Record, (this, catalog, text => _ = SendAsync(text, null)));
 		}
 
         internal ToolCatalog CreateToolCatalog(bool local)
@@ -417,6 +412,7 @@ namespace DTech.Parley.Editor.Sessions
 			}
 
 			Record.Entries.Clear();
+			Record.CopyCoreHistoryFrom = null;
 			Record.BackendSessionId = null;
 			Record.ForkBackendSessionId = null;
 			Record.LocalHistory = null;

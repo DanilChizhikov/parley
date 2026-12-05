@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using DTech.Parley.Editor.Sessions;
 using DTech.Parley.Editor.Updates;
 using UnityEditor;
@@ -34,23 +35,11 @@ namespace DTech.Parley.Editor.UI
         
         private static readonly Vector2 _minWindowSize = new Vector2(360.0f, 320.0f);
 
-        private static readonly PermissionMode[] _claudeModes =
-        {
-            PermissionMode.Default,
-            PermissionMode.AcceptEdits,
-            PermissionMode.Plan,
-            PermissionMode.Auto,
-            PermissionMode.BypassPermissions,
-            PermissionMode.DontAsk,
-        };
-
         private static readonly PermissionMode[] _agentModes =
         {
             PermissionMode.Default,
             PermissionMode.AcceptEdits,
             PermissionMode.Plan,
-            PermissionMode.BypassPermissions,
-            PermissionMode.DontAsk,
         };
 
         private ChatSession _session;
@@ -589,7 +578,7 @@ namespace DTech.Parley.Editor.UI
             IReadOnlyList<PermissionMode> modes = _session.Capabilities.Modes;
             if (modes.Count == 0)
             {
-                modes = _session.Profile.Kind == ProfileKind.ClaudeCode ? _claudeModes : _agentModes;
+                modes = _agentModes;
             }
 
             GenericMenu menu = new GenericMenu();
@@ -597,6 +586,18 @@ namespace DTech.Parley.Editor.UI
             {
                 PermissionMode captured = mode;
                 menu.AddItem(new GUIContent(PermissionModes.DisplayName(mode)), _session.Mode == mode, () => SelectMode(captured));
+            }
+
+            if (_session.Backend is Agents.CoreAgentBackend backend)
+            {
+                ChatSession session = _session;
+                bool granted = session.Record.UnityToolsGranted;
+                menu.AddSeparator(string.Empty);
+                menu.AddItem(new GUIContent("Allow Unity tools in this chat"), granted, () =>
+                {
+                    backend.SetUnityToolsGranted(!granted);
+                    session.Save();
+                });
             }
 
             menu.DropDown(_modeButton.worldBound);
@@ -888,7 +889,7 @@ namespace DTech.Parley.Editor.UI
             StartSession(profile, record);
         }
 
-        private void DeleteSession(string id, string label)
+        private async void DeleteSession(string id, string label)
         {
             if (!EditorUtility.DisplayDialog("Delete chat", "Delete '" + label + "'? This cannot be undone.", "Delete", "Cancel"))
             {
@@ -910,7 +911,24 @@ namespace DTech.Parley.Editor.UI
                 return;
             }
 
-            SessionStore.Delete(id);
+            try
+            {
+                if (open?.Backend is Agents.CoreAgentBackend backend)
+                {
+                    await backend.Disposal;
+                }
+
+                await SessionStore.DeleteAsync(id, CancellationToken.None);
+            }
+            catch (global::Parley.Core.SessionOwnershipException)
+            {
+                EditorUtility.DisplayDialog("Delete chat", "Close this chat in the other Unity editor and try again.", "OK");
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogWarning("[Parley] Failed to delete chat: " + error.GetType().Name);
+                EditorUtility.DisplayDialog("Delete chat", "The chat could not be deleted.", "OK");
+            }
         }
 
         #if PARLEY_DEBUGG

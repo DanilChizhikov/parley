@@ -12,6 +12,15 @@ namespace DTech.Parley.Editor.Sessions
 		[JsonProperty("id")]
 		public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
+		[JsonProperty("coreSessionId")]
+		public string CoreSessionId { get; set; }
+
+		[JsonProperty("copyCoreHistoryFrom")]
+		public string CopyCoreHistoryFrom { get; set; }
+
+		[JsonProperty("unityToolsGranted")]
+		public bool UnityToolsGranted { get; set; }
+
 		[JsonProperty("title")]
 		public string Title { get; set; } = DefaultTitle;
 

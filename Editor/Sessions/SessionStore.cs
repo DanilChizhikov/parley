@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 
 namespace DTech.Parley.Editor.Sessions
@@ -10,6 +12,7 @@ namespace DTech.Parley.Editor.Sessions
 	{
 		private const string IndexFile = "index.json";
 		private const string TempSuffix = ".tmp";
+		private const string MigrationMarker = ".migrated-v1";
 		private const int MaxTitleLength = 60;
 
 		private static readonly JsonSerializerSettings _settings = new ()
@@ -20,7 +23,47 @@ namespace DTech.Parley.Editor.Sessions
 
 		private static readonly UTF8Encoding _encoding = new (false);
 
-		private static string IndexPath => Path.Combine(ProjectPaths.SessionsFolder, IndexFile);
+		private static string IndexPath => Path.Combine(DirectoryPath, IndexFile);
+
+		private static string DirectoryPath
+		{
+			get
+			{
+				string root = Path.Combine(ProjectPaths.Root, ".parley");
+				string path = Path.Combine(root, "unity", "sessions");
+				if (_directory != null)
+				{
+					return _directory;
+				}
+
+				Directory.CreateDirectory(path);
+				string ignore = Path.Combine(root, ".gitignore");
+				if (!File.Exists(ignore))
+				{
+					WriteAtomic(ignore, "*\n");
+				}
+
+				string marker = Path.Combine(path, MigrationMarker);
+				if (!File.Exists(marker))
+				{
+					foreach (string source in Directory.EnumerateFiles(ProjectPaths.SessionsFolder, "*.json"))
+					{
+						string destination = Path.Combine(path, Path.GetFileName(source));
+						if (!File.Exists(destination))
+						{
+							CopyLegacyFile(source, destination);
+						}
+					}
+
+					WriteAtomic(marker, "1");
+				}
+
+				_directory = path;
+				return path;
+			}
+		}
+
+		private static string _directory;
 
 		public static string MakeTitle(string text)
 		{
@@ -35,7 +78,7 @@ namespace DTech.Parley.Editor.Sessions
 
 		public static void Save(SessionRecord record)
 		{
-			if (record == null || record.Entries.Count == 0)
+			if (record == null)
 			{
 				return;
 			}
@@ -46,7 +89,10 @@ namespace DTech.Parley.Editor.Sessions
 				WriteAtomic(PathFor(record.Id), JsonConvert.SerializeObject(record, _settings));
 				List<SessionSummary> index = LoadIndex();
 				index.RemoveAll(summary => summary.Id == record.Id);
-				index.Insert(0, Summarize(record));
+				if (record.Entries.Count > 0)
+				{
+					index.Insert(0, Summarize(record));
+				}
 				SaveIndex(index);
 			}
 			catch (Exception exception)
@@ -81,30 +127,31 @@ namespace DTech.Parley.Editor.Sessions
 			return index;
 		}
 
-		public static void Delete(string id)
+		public static async Task DeleteAsync(string id, CancellationToken cancellationToken)
 		{
 			if (string.IsNullOrEmpty(id))
 			{
 				return;
 			}
 
-			try
+			cancellationToken.ThrowIfCancellationRequested();
+			string path = PathFor(id);
+			if (File.Exists(path))
 			{
-				string path = PathFor(id);
-				if (File.Exists(path))
+				SessionRecord record = JsonConvert.DeserializeObject<SessionRecord>(File.ReadAllText(path), _settings);
+				if (record != null)
 				{
-					File.Delete(path);
+					CoreSessionHistory history = new (ProjectPaths.Root);
+					await history.DeleteAsync(record, cancellationToken);
 				}
 
-				List<SessionSummary> index = LoadIndex();
-				if (index.RemoveAll(summary => summary.Id == id) > 0)
-				{
-					SaveIndex(index);
-				}
+				File.Delete(path);
 			}
-			catch (Exception exception)
+
+			List<SessionSummary> index = LoadIndex();
+			if (index.RemoveAll(summary => summary.Id == id) > 0)
 			{
-				UnityEngine.Debug.LogWarning("[Parley] Failed to delete session " + id + ": " + exception.Message);
+				SaveIndex(index);
 			}
 		}
 
@@ -124,7 +171,7 @@ namespace DTech.Parley.Editor.Sessions
 				}
 			}
 
-			return Path.Combine(ProjectPaths.SessionsFolder, safe + ".json");
+			return Path.Combine(DirectoryPath, safe + ".json");
 		}
 
 		private static List<SessionSummary> LoadIndex()
@@ -161,7 +208,7 @@ namespace DTech.Parley.Editor.Sessions
 		private static List<SessionSummary> RebuildIndex()
 		{
 			List<SessionSummary> index = new ();
-			foreach (string file in Directory.GetFiles(ProjectPaths.SessionsFolder, "*.json"))
+			foreach (string file in Directory.GetFiles(DirectoryPath, "*.json"))
 			{
 				if (Path.GetFileName(file) == IndexFile)
 				{
@@ -169,7 +216,7 @@ namespace DTech.Parley.Editor.Sessions
 				}
 
 				SessionRecord record = Load(Path.GetFileNameWithoutExtension(file));
-				if (record != null)
+				if (record?.Entries.Count > 0)
 				{
 					index.Add(Summarize(record));
 				}
@@ -183,17 +230,41 @@ namespace DTech.Parley.Editor.Sessions
 			WriteAtomic(IndexPath, JsonConvert.SerializeObject(index, Formatting.Indented));
 		}
 
+		private static void CopyLegacyFile(string source, string destination)
+		{
+			string staged = destination + "." + Guid.NewGuid().ToString("N") + TempSuffix;
+			try
+			{
+				File.Copy(source, staged);
+				File.Move(staged, destination);
+			}
+			catch (IOException) when (File.Exists(destination))
+			{
+			}
+			finally
+			{
+				File.Delete(staged);
+			}
+		}
+
 		private static void WriteAtomic(string path, string content)
 		{
-			string temp = path + TempSuffix;
-			File.WriteAllText(temp, content, _encoding);
-			if (File.Exists(path))
+			string temp = path + "." + Guid.NewGuid().ToString("N") + TempSuffix;
+			try
 			{
-				File.Replace(temp, path, null);
+				File.WriteAllText(temp, content, _encoding);
+				if (File.Exists(path))
+				{
+					File.Replace(temp, path, null);
+				}
+				else
+				{
+					File.Move(temp, path);
+				}
 			}
-			else
+			finally
 			{
-				File.Move(temp, path);
+				File.Delete(temp);
 			}
 		}
 	}

@@ -26,7 +26,7 @@ namespace DTech.Parley.Editor.Agents.Local
 			".codex/CODEX.md",
 		};
 
-		public static string Build(SystemPromptRequest request)
+		public static string Build(SystemPromptRequest request, bool relativePathsOnly = false)
 		{
 			StringBuilder builder = new StringBuilder();
 			builder.AppendLine("You are Parley, a coding agent running inside the Unity Editor. You help the user with their Unity project by reading and changing files, running commands and using Unity editor tools.");
@@ -38,7 +38,9 @@ namespace DTech.Parley.Editor.Agents.Local
 			builder.Append("- Permission mode: ").AppendLine(PermissionModes.DisplayName(request.Mode));
 			builder.AppendLine();
 			builder.AppendLine("# How to work");
-			builder.AppendLine("- Inspect the project with tools before answering questions about it. Paths may be absolute or relative to the project root.");
+			builder.AppendLine(relativePathsOnly
+				? "- Inspect the project with tools before answering questions about it. Use project-relative paths."
+				: "- Inspect the project with tools before answering questions about it. Paths may be absolute or relative to the project root.");
 			builder.AppendLine("- Read a file before editing it. Prefer Edit for changes and Write for new files. Keep changes minimal and match the surrounding code style.");
 			builder.AppendLine("- Never edit files under Library/ or Temp/ and never change GUIDs in .meta files by hand.");
 			if (request.Catalog.TryGet(ToolCatalog.UnityLocalPrefix + "refresh", out _))
