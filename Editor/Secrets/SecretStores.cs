@@ -24,8 +24,7 @@ namespace DTech.Parley.Editor.Secrets
                 case RuntimePlatform.WindowsEditor:
                     return new WindowsCredentialStore();
                 default:
-                    LinuxSecretToolStore secretTool = new LinuxSecretToolStore();
-                    return secretTool.IsAvailable ? secretTool : new FileSecretStore();
+                    return new LinuxSecretToolStore();
             }
         }
     }

@@ -74,9 +74,13 @@ project info. You can attach the selection, console errors, a Scene or Game scre
     ```
 3. Unity will automatically import the package.
 
-To pin a release, add its tag: `https://github.com/DanilChizhikov/parley.git#v0.5.0`.
+To pin a release, add its tag: `https://github.com/DanilChizhikov/parley.git#v0.5.1`.
 
 Parley depends on `com.unity.nuget.newtonsoft-json`; Unity installs it automatically.
+
+The package includes an Editor-only Parley Core assembly. A `.unitypackage` import also requires
+`com.unity.nuget.newtonsoft-json` 3.2.1 in the target project. See [Core integration](Documentation~/core-integration.md)
+for the pinned build, history migration and credential import.
 
 ## Features
 - Claude Code backend over the Agent SDK control protocol: tool permission requests, `AskUserQuestion`,
@@ -194,29 +198,21 @@ The local agent reads project instruction files such as `CLAUDE.md`, `AGENTS.md`
 ### Permission Modes
 | Mode | Behaviour |
 |---|---|
-| Ask before edits | Reads run freely; edits, shell commands and network calls ask first |
-| Accept edits | File edits inside the project run without asking |
+| Ask before edits | Reads can run without approval. Edits and commands ask first |
+| Accept edits | Registered reads and file edits inside the project run without asking |
 | Plan | Read-only exploration; the agent finishes with a plan for you to review |
-| Auto (Claude Code) | Claude Code's classifier decides |
-| Bypass permissions | Everything runs without asking. Parley asks you to confirm before switching |
-| Don't ask | Anything that would ask is denied |
+| Auto (Claude Code) | Claude's native classifier handles native tool permissions |
+| Bypass permissions | Commands and edits run without asking after you confirm the mode change |
+| Don't ask | Actions that need approval are denied |
 
-For Codex, each mode maps to an approval policy and a sandbox: *Ask before edits* and *Plan* run read-only, *Accept
-edits* allows writes inside the workspace, and *Bypass permissions* gives full access. Codex has no *Auto* mode.
-
-A permission card offers **Allow once**, **Always allow**, **Deny**, or **Deny with feedback**. For Claude Code,
-**Always allow** applies Claude's suggested rule. For local models, it remembers the rule for this project: a command
-prefix, file edits, or a host. The rule is shown on the button.
+Use **Allow Unity tools in this chat** in the permission menu to grant access to editor tools.
 
 ### Questions and Plans
 When the agent calls `AskUserQuestion`, a card shows each question with its options. Questions can be single or
 multiple choice, include an *Other* field, and show option previews when the model provides them. You can also reply
 in your own words instead. In plan mode the agent presents its plan with `ExitPlanMode`. You can **Approve ·
-auto-accept edits**, **Approve · review each edit**, **Approve · bypass permissions**, or **Keep planning** with
+auto-accept edits**, **Approve · review each edit**, **Approve · bypass permissions** when supported, or **Keep planning** with
 feedback. The latest plan stays in the side panel.
-
-When Claude Code runs in restricted mode (`CLAUDE_CODE_RESTRICTED=1` or `--restricted`), Parley hides the *Bypass
-permissions* mode and the matching plan button.
 
 ### Unity Tools
 | Tool | Purpose |
@@ -400,9 +396,10 @@ drag assets, files or scene objects onto the composer. Type `/` for Parley's com
 skills, or `@` to complete an asset path.
 
 ### Sessions
-Parley saves each chat under `Library/Parley/Sessions`, with its MCP servers and skills. **History** resumes a chat:
-Claude Code continues with `--resume`, Codex resumes its thread, and local chats restore their message history.
-Parley reopens the last chat after a script reload or an editor restart.
+Parley saves each chat's Unity transcript and settings under `.parley/unity/sessions` and backend history under
+`.parley/sessions`. Use **History** to resume a chat. Parley copies existing Unity transcripts from
+`Library/Parley/Sessions` and imports backend history when you next send a message in that chat. Open tabs and the
+active chat are restored after a script reload or editor restart.
 
 ### Token Usage and Plan Limits
 The **Usage** tab of the side panel shows what the chat has spent: totals per model and per agent (subagents
@@ -419,6 +416,7 @@ The separate text-only estimate is available in the tooltip.
 With a Claude Code or Codex subscription, a circle next to **Send** shows what is left of your plan: the 5-hour session
 on the left half and the weekly limit on the right. Click it for the percentages, a countdown and the reset time.
 Account details, model lists and plan limits load automatically when you open or select a chat, before you send a message.
+Codex API-key profiles do not have subscription plan limits.
 
 ### Debug Preview
 The preview is for working on Parley itself. Add `PARLEY_DEBUGG` to **Project Settings > Player > Scripting Define
@@ -493,11 +491,13 @@ when the package was installed from one. When there is one, the toolbar shows a 
   state, per-project allow rules
 - `Preferences/.../DTech/Parley/Skills/.claude/skills`: your skill library
 - `ProjectSettings/ParleySettings.asset`: shared project options (extra instructions, extra directories, Unity tools)
-- `Library/Parley/Sessions`: saved chats
+- `.parley/unity/sessions`: Unity chat index and transcript snapshots
+- `.parley/sessions`: Parley Core conversation history
 - `UserSettings/Parley/Panels`: saved panels
 - `Library/Parley/Codex`: per-profile Codex homes
 - `Library/Parley/run`: generated `--mcp-config` / `--settings` files for the CLI
-- OS keychain (or `~/.config/dtech-parley/credentials.json`): secrets
+- OS keychain: secrets. To migrate a legacy Linux credential file, use **Import legacy secrets into the keychain**
+  in Parley preferences.
 
 ## Troubleshooting
 - **Claude Code or Codex CLI not found.** Unity started from the Dock doesn't see your shell's `PATH`. Parley searches

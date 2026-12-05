@@ -160,6 +160,9 @@ namespace DTech.Parley.Editor.Sessions
         {
             session.Save();
             SessionRecord record = JsonConvert.DeserializeObject<SessionRecord>(JsonConvert.SerializeObject(session.Record));
+            record.CopyCoreHistoryFrom = record.Kind == ProfileKind.Local ? record.CoreSessionId ?? record.Id : null;
+            record.CoreSessionId = null;
+            record.UnityToolsGranted = false;
             record.Id = Guid.NewGuid().ToString("N");
             record.ParentSessionId = session.SessionId;
             record.Title += " copy";

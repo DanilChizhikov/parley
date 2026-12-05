@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.1] - 2026-12-05
+
+### Changed
+- Unity chats now use Parley Core for Claude Code, Codex and local models. Existing chat transcripts are copied
+  to the new project storage, and backend history is imported when you continue an existing chat.
+- Project MCP servers and skills can be configured under `.parley`. The first turn asks before starting MCP servers
+  from the global or project configuration.
+- Unity editor tools use a separate per-chat grant in the permission menu. Available permission modes follow the
+  selected backend.
+- Linux profiles use the system keychain. Parley preferences can import secrets from the legacy credential file.
+
+### Fixed
+- Model discovery and permission options match the selected profile.
+- Claude Code and Codex subscription limits refresh when chats open or are selected. Codex API-key profiles show
+  that subscription limits are unavailable.
+- Token usage tracks cache and reasoning tokens, and the context indicator shows usage for the active chat.
+
 ## [0.5.0] - 2026-11-17
 
 ### Added

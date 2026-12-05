@@ -6,7 +6,9 @@ namespace DTech.Parley.Editor.Secrets
 	{
 		private const string Tool = "secret-tool";
 
-		public string Description => "Secret Service (secret-tool)";
+		private const string Unavailable = "Install libsecret's secret-tool and start a Secret Service keyring.";
+
+		public string Description => IsAvailable ? "Secret Service (secret-tool)" : Unavailable;
 
 		public bool IsAvailable
 		{
@@ -27,6 +29,11 @@ namespace DTech.Parley.Editor.Secrets
 		public bool TryGet(string key, out string secret)
 		{
 			secret = null;
+			if (!IsAvailable)
+			{
+				return false;
+			}
+
 			string arguments = CommandLine.Join(new[] { "lookup", "service", SecretStores.Service, "account", key }, false);
 			SecretProcessResult result = SecretProcess.Run(Tool, arguments, null);
 			if (result.ExitCode != 0)
@@ -40,14 +47,25 @@ namespace DTech.Parley.Editor.Secrets
 
 		public bool Set(string key, string secret, out string error)
 		{
+			if (!IsAvailable)
+			{
+				error = Unavailable;
+				return false;
+			}
+
 			string arguments = CommandLine.Join(new[] { "store", "--label=Parley " + key, "service", SecretStores.Service, "account", key }, false);
 			SecretProcessResult result = SecretProcess.Run(Tool, arguments, secret);
-			error = result.ExitCode == 0 ? null : result.Error.Trim();
+			error = result.ExitCode == 0 ? null : "Unlock the Secret Service keyring and try again.";
 			return result.ExitCode == 0;
 		}
 
 		public bool Delete(string key)
 		{
+			if (!IsAvailable)
+			{
+				return false;
+			}
+
 			string arguments = CommandLine.Join(new[] { "clear", "service", SecretStores.Service, "account", key }, false);
 			return SecretProcess.Run(Tool, arguments, null).ExitCode == 0;
 		}
