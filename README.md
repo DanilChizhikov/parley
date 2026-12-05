@@ -74,7 +74,7 @@ project info. You can attach the selection, console errors, a Scene or Game scre
     ```
 3. Unity will automatically import the package.
 
-To pin a release, add its tag: `https://github.com/DanilChizhikov/parley.git#v0.5.0`.
+To pin a release, add its tag: `https://github.com/DanilChizhikov/parley.git#v0.5.1`.
 
 Parley depends on `com.unity.nuget.newtonsoft-json`; Unity installs it automatically.
 
@@ -396,9 +396,10 @@ drag assets, files or scene objects onto the composer. Type `/` for Parley's com
 skills, or `@` to complete an asset path.
 
 ### Sessions
-Parley saves each chat under `Library/Parley/Sessions`, with its MCP servers and skills. **History** resumes a chat:
-Claude Code continues with `--resume`, Codex resumes its thread, and local chats restore their message history.
-Parley reopens the last chat after a script reload or an editor restart.
+Parley saves each chat's Unity transcript and settings under `.parley/unity/sessions` and backend history under
+`.parley/sessions`. Use **History** to resume a chat. Parley copies existing Unity transcripts from
+`Library/Parley/Sessions` and imports backend history when you next send a message in that chat. Open tabs and the
+active chat are restored after a script reload or editor restart.
 
 ### Token Usage and Plan Limits
 The **Usage** tab of the side panel shows what the chat has spent: totals per model and per agent (subagents
@@ -415,6 +416,7 @@ The separate text-only estimate is available in the tooltip.
 With a Claude Code or Codex subscription, a circle next to **Send** shows what is left of your plan: the 5-hour session
 on the left half and the weekly limit on the right. Click it for the percentages, a countdown and the reset time.
 Account details, model lists and plan limits load automatically when you open or select a chat, before you send a message.
+Codex API-key profiles do not have subscription plan limits.
 
 ### Debug Preview
 The preview is for working on Parley itself. Add `PARLEY_DEBUGG` to **Project Settings > Player > Scripting Define
@@ -489,11 +491,13 @@ when the package was installed from one. When there is one, the toolbar shows a 
   state, per-project allow rules
 - `Preferences/.../DTech/Parley/Skills/.claude/skills`: your skill library
 - `ProjectSettings/ParleySettings.asset`: shared project options (extra instructions, extra directories, Unity tools)
-- `Library/Parley/Sessions`: saved chats
+- `.parley/unity/sessions`: Unity chat index and transcript snapshots
+- `.parley/sessions`: Parley Core conversation history
 - `UserSettings/Parley/Panels`: saved panels
 - `Library/Parley/Codex`: per-profile Codex homes
 - `Library/Parley/run`: generated `--mcp-config` / `--settings` files for the CLI
-- OS keychain (or `~/.config/dtech-parley/credentials.json`): secrets
+- OS keychain: secrets. To migrate a legacy Linux credential file, use **Import legacy secrets into the keychain**
+  in Parley preferences.
 
 ## Troubleshooting
 - **Claude Code or Codex CLI not found.** Unity started from the Dock doesn't see your shell's `PATH`. Parley searches
