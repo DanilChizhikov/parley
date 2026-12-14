@@ -1099,18 +1099,20 @@ namespace DTech.Parley.Editor.Sessions
 			switch (block.ToolName)
 			{
 				case "TodoWrite":
-					if (input["todos"] is JArray todos)
+					var checklist = global::Parley.Core.ToolPlan.Parse(input.ToString(Newtonsoft.Json.Formatting.None));
+					if (checklist?.Items != null)
 					{
 						_todos.Clear();
 						int index = 0;
-						foreach (JToken todo in todos)
+						for (int i = 0; i < checklist.Items.Count; i++)
 						{
+							var todo = checklist.Items[i];
 							_todos.Add(new TodoItem
 							{
-								Id = (string)todo["id"] ?? (index++).ToString(),
-								Content = (string)todo["content"],
-								Status = (string)todo["status"] ?? "pending",
-								ActiveForm = (string)todo["activeForm"],
+								Id = todo.Id ?? (index++).ToString(),
+								Content = todo.Text,
+								Status = todo.Status ?? "pending",
+								ActiveForm = todo.ActiveForm,
 							});
 						}
 
