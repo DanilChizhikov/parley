@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.1] - 2026-12-14
+
+### Changed
+
+- Updated the bundled Editor assembly to Parley Core 0.6.1.
+
+### Fixed
+
+- Answer Claude Code questions in Plan mode without switching permission modes. Multiple selections and custom answers stay attached to the original question.
+- Approve a plan or send feedback to Claude Code while keeping the separate permission requirement for Unity tools.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed
