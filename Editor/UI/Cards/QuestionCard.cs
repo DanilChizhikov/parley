@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Newtonsoft.Json.Linq;
+using ToolQuestion = Parley.Core.ToolQuestion;
+using QuestionChoice = Parley.Core.QuestionChoice;
 using UnityEngine.UIElements;
 
 namespace DTech.Parley.Editor.UI
@@ -19,17 +21,13 @@ namespace DTech.Parley.Editor.UI
             _respond = respond;
             AddToClassList("pl-question");
             Add(ParleyStyles.Text("The agent has questions", "pl-request__title"));
-            if (request.Input["questions"] is JArray questions)
+            string json = request.Input.ToString(Newtonsoft.Json.Formatting.None);
+            var questions = ToolQuestion.Parse(json);
+            for (int i = 0; i < questions.Count; i++)
             {
-                foreach (JToken question in questions)
-                {
-                    if (question is JObject item)
-                    {
-                        QuestionState state = new QuestionState(item, UpdateSubmit);
-                        _questions.Add(state);
-                        Add(state.Root);
-                    }
-                }
+                QuestionState state = new QuestionState(questions[i], UpdateSubmit);
+                _questions.Add(state);
+                Add(state.Root);
             }
 
             VisualElement buttons = new VisualElement();
@@ -118,12 +116,12 @@ namespace DTech.Parley.Editor.UI
                 }
             }
 
-            public QuestionState(JObject question, Action changed)
+            public QuestionState(ToolQuestion question, Action changed)
             {
                 _changed = changed;
-                Text = (string)question["question"] ?? string.Empty;
-                Header = (string)question["header"] ?? "Question";
-                _multi = (bool?)question["multiSelect"] == true;
+                Text = question.Prompt;
+                Header = question.Header ?? "Question";
+                _multi = question.Multiple;
                 Root.AddToClassList("pl-question__item");
                 Root.EnableInClassList("pl-question__item--single", !_multi);
                 VisualElement title = new VisualElement();
@@ -141,7 +139,7 @@ namespace DTech.Parley.Editor.UI
                 VisualElement options = new VisualElement();
                 options.AddToClassList("pl-question__options");
                 content.Add(options);
-                string firstPreview = AddOptions(options, question["options"] as JArray);
+                string firstPreview = AddOptions(options, question.Choices);
                 _firstPreview = firstPreview;
                 VisualElement other = new VisualElement();
                 other.AddToClassList("pl-question__other");
@@ -185,19 +183,14 @@ namespace DTech.Parley.Editor.UI
                 return string.Join(", ", Selected());
             }
 
-            private string AddOptions(VisualElement options, JArray list)
+            private string AddOptions(VisualElement options, IReadOnlyList<QuestionChoice> list)
             {
-                if (list == null)
-                {
-                    return null;
-                }
-
                 string firstPreview = null;
-                foreach (JToken option in list)
+                for (int i = 0; i < list.Count; i++)
                 {
-                    string label = (string)option["label"] ?? string.Empty;
-                    string description = (string)option["description"];
-                    string preview = (string)option["preview"];
+                    string label = list[i].Label;
+                    string description = list[i].Description;
+                    string preview = list[i].Preview;
                     if (firstPreview == null && !string.IsNullOrEmpty(preview))
                     {
                         firstPreview = preview;

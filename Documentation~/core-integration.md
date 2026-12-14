@@ -1,10 +1,10 @@
 # Parley Core integration
 
 The Unity package includes `Editor/Plugins/Parley.Core.dll` for the Editor on Unity 6000.0.
-This development assembly is a Release build targeting .NET Standard 2.1. It includes the plan
-limits and token usage fixes on top of
-[Parley Core revision 3777e0f](https://github.com/DanilChizhikov/parley-core/commit/3777e0f398b8b4e75e67b7170f743a8e9f1aa2754526d252bd66ae125f8d42d0).
-Its SHA-256 is `a696e3191d99067cfa81a76882524c628d34e7a86b36ef2e851d708a0868f840`.
+This development assembly is a Release build targeting .NET Standard 2.1. It is
+built from Parley Core revision `2aa974f` (0.5.1 development build), including the Claude Code default
+sign-in fix, shared edit comparisons, questions, checklists and usage calculations.
+Its SHA-256 is `776fe53ac9f7501c40723fa634439c5361755fa151f44e2d323cf0d087b47c88`.
 Both the Git UPM package and the release archive import the same DLL and Unity GUID.
 
 Unity copies the earlier chat index and rich transcript snapshots from `Library/Parley/Sessions` to
