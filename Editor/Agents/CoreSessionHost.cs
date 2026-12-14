@@ -202,7 +202,7 @@ namespace DTech.Parley.Editor.Agents
 
         private void ReportUsage(global::Parley.Core.UsageReported usage)
         {
-            long input = usage.InputIncludesCachedTokens ? Math.Max(0, usage.InputTokens - usage.CacheReadTokens) : usage.InputTokens;
+            long input = usage.UncachedInputTokens();
             _turnResult.InputTokens += input;
             _turnResult.CacheCreationTokens += usage.CacheWriteTokens;
             _turnResult.CacheReadTokens += usage.CacheReadTokens;

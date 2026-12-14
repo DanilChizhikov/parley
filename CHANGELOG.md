@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0] - 2026-12-14
+
+### Changed
+
+- Bundled the published Parley Core 0.6.0 assembly. Chat questions, task checklists, token usage, plan limits
+  and edit previews now use the same parsing and calculations as other Parley clients.
+
+### Fixed
+
+- The **Claude Code default** sign-in now honors the API key helper, gateway environment variables and models
+  in your local Claude settings. Failed sign-in reports that Claude authentication is required.
+
 ## [0.5.1] - 2026-12-05
 
 ### Changed
