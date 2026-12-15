@@ -47,6 +47,16 @@ namespace DTech.Parley.Editor.Agents
         public PermissionMode Mode { get; private set; }
         public bool HasPendingRestart => _refresh && IsBusy;
 
+        /// <summary>Claude started a turn on its own (a background task finished) and it waits for <see cref="ContinueAsync"/>.</summary>
+        public bool HasPendingTurn => !_disposed && _session?.HasPendingTurn == true;
+
+        /// <summary>Called on the main thread when <see cref="HasPendingTurn"/> becomes true and no turn is running.</summary>
+        public Action BackgroundTurnPending
+        {
+            get => _host.BackgroundTurnPending;
+            set => _host.BackgroundTurnPending = value;
+        }
+
         public CoreAgentBackend(ParleyProfile profile, SessionRecord record,
             (IAgentSink Sink, ToolCatalog Tools, Action<string> FollowUp) host)
         {
@@ -180,6 +190,60 @@ namespace DTech.Parley.Editor.Agents
             {
                 _tools.CorrelationId = null;
                 _turn = null;
+                SignalPendingTurn();
+            }
+        }
+
+        /// <summary>
+        /// Receives a turn Claude started on its own, for example to report on background agents that finished.
+        /// It runs on the same Claude process; no prompt is sent.
+        /// </summary>
+        public async Task ContinueAsync(CancellationToken token)
+        {
+            if (_disposed || IsBusy || !HasPendingTurn)
+            {
+                return;
+            }
+
+            using CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _turn = lifetime;
+            try
+            {
+                SessionContext context = _access.Metadata.CreateContext() with { BackendSessionId = _sessionId };
+                TurnRequest request = new (string.Empty, context, CorePermissionModes.ToCore(Mode))
+                {
+                    ToolPolicy = _policy,
+                    Continuation = true
+                };
+                TurnFinished result = await _session.RunTurnAsync(request, lifetime.Token);
+                if (result.ErrorCode is "codex_auth_required" or "claude_auth_required")
+                {
+                    _sink.AuthRequired("Sign in again in the backend profile.");
+                }
+
+                if (!_disposed && result.Status == TurnStatus.Completed && _host.PlanDecision is Decision decision)
+                {
+                    SchedulePlanFollowUp(decision);
+                }
+            }
+            catch (AgentBackendException error)
+            {
+                _sink.Notice(NoticeLevel.Warning, error.Message);
+                _sink.TurnCompleted(new TurnResult { IsError = true, Subtype = "error", ResultText = error.Code });
+            }
+            finally
+            {
+                _turn = null;
+                SignalPendingTurn();
+            }
+        }
+
+        // Output that arrived while a turn ran is only picked up after it, so check once the turn ends.
+        private void SignalPendingTurn()
+        {
+            if (HasPendingTurn)
+            {
+                _host.OnBackgroundTurnPending();
             }
         }
 
@@ -387,6 +451,12 @@ namespace DTech.Parley.Editor.Agents
                 if (access != null)
                 {
                     await access.DisposeAsync();
+                }
+
+                // Releasing the session ends the Claude process and with it every background task.
+                if (session != null)
+                {
+                    await MainThread.InvokeAsync(_host.StopTrackedTasks, CancellationToken.None);
                 }
             }
         }

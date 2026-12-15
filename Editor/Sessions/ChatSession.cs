@@ -175,6 +175,12 @@ namespace DTech.Parley.Editor.Sessions
 			Record.BackgroundTasks ??= new List<BackgroundTaskInfo>();
 			foreach (BackgroundTaskInfo task in Record.BackgroundTasks)
 			{
+				// A saved task cannot still be running: its Claude process ended with the previous editor session.
+				if (task.Status == "running" || task.Status == "pending")
+				{
+					task.Status = "stopped";
+				}
+
 				_tasks[task.TaskId] = task;
 			}
 			ExpireUnresolvedRequests();
@@ -202,7 +208,43 @@ namespace DTech.Parley.Editor.Sessions
 		private IAgentBackend CreateBackend(ParleyProfile profile)
 		{
 			ToolCatalog catalog = CreateToolCatalog(profile.Kind == ProfileKind.Local);
-			return new Agents.CoreAgentBackend(profile, Record, (this, catalog, text => _ = SendAsync(text, null)));
+			Agents.CoreAgentBackend backend = new (profile, Record, (this, catalog, text => _ = SendAsync(text, null)));
+			backend.BackgroundTurnPending = () => _ = ContinueInBackgroundAsync();
+			return backend;
+		}
+
+		/// <summary>
+		/// Shows a turn Claude started on its own after background work finished (no user message). It waits while a
+		/// turn of the chat is running; the backend asks again when that turn ends.
+		/// </summary>
+		private async Task ContinueInBackgroundAsync()
+		{
+			if (_disposed || IsBusy || IsStarting || !(Backend is Agents.CoreAgentBackend core) || !core.HasPendingTurn)
+			{
+				return;
+			}
+
+			_ignoreTurnCallbacks = false;
+			_hasExecutionError = false;
+			_sending++;
+			Record.ExecutionStatus = ChatExecutionStatus.Streaming;
+			RaiseState();
+			try
+			{
+				await core.ContinueAsync(_lifetime.Token);
+			}
+			catch (OperationCanceledException)
+			{
+			}
+			catch (Exception exception)
+			{
+				ReportStartFailure(exception);
+			}
+			finally
+			{
+				_sending--;
+				RaiseState();
+			}
 		}
 
         internal ToolCatalog CreateToolCatalog(bool local)
@@ -1513,6 +1555,7 @@ namespace DTech.Parley.Editor.Sessions
 
 			if (_tasks.TryGetValue(task.TaskId, out BackgroundTaskInfo existing))
 			{
+				existing.ToolUseId ??= task.ToolUseId;
 				existing.Status = task.Status ?? existing.Status;
 				existing.Description = task.Description ?? existing.Description;
 				existing.LastToolName = task.LastToolName ?? existing.LastToolName;

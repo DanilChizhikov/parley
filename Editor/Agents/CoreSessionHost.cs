@@ -9,13 +9,14 @@ using Parley.Core.Codex;
 
 namespace DTech.Parley.Editor.Agents
 {
-    internal sealed class CoreSessionHost : ISessionHost
+    internal sealed class CoreSessionHost : ISessionHost, IBackgroundActivityHost
     {
         private readonly IAgentSink _sink;
         private readonly Action<string> _sessionChanged;
         private readonly Func<PermissionMode> _mode;
         private readonly CorePlanLimits _limits;
         private readonly Dictionary<string, TaskCompletionSource<Decision>> _approvals = new ();
+        private readonly Dictionary<string, BackgroundTask> _liveTasks = new ();
         private string _streamKey;
         private BlockKind _streamKind;
         private Guid _turn;
@@ -23,6 +24,9 @@ namespace DTech.Parley.Editor.Agents
         private bool _disposed;
 
         public Decision PlanDecision { get; private set; }
+
+        /// <summary>Called on the main thread when Claude started a turn on its own, after background work finished.</summary>
+        public Action BackgroundTurnPending { get; set; }
 
         public CoreSessionHost(IAgentSink sink, Action<string> sessionChanged, Func<PermissionMode> mode, CorePlanLimits limits)
         {
@@ -105,6 +109,84 @@ namespace DTech.Parley.Editor.Agents
             }
         }
 
+        public void OnBackgroundTurnPending() => MainThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                BackgroundTurnPending?.Invoke();
+            }
+        });
+
+        public void OnBackgroundTasksChanged(IReadOnlyList<BackgroundTask> tasks) => MainThread.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            HashSet<string> live = new ();
+            foreach (BackgroundTask task in tasks)
+            {
+                live.Add(task.TaskId);
+                _liveTasks[task.TaskId] = task;
+                _sink.BackgroundTaskChanged(ToInfo(task, "running"));
+            }
+
+            // A task that left without a notification (the process ended) did not finish its work.
+            List<string> gone = new ();
+            foreach (string id in _liveTasks.Keys)
+            {
+                if (!live.Contains(id))
+                {
+                    gone.Add(id);
+                }
+            }
+
+            foreach (string id in gone)
+            {
+                BackgroundTask task = _liveTasks[id];
+                _liveTasks.Remove(id);
+                _sink.BackgroundTaskChanged(ToInfo(task, "stopped"));
+            }
+        });
+
+        public void OnBackgroundTaskFinished(BackgroundTask task) => MainThread.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _liveTasks.Remove(task.TaskId);
+            _sink.BackgroundTaskChanged(ToInfo(task, task.Status ?? "completed"));
+        });
+
+        /// <summary>Marks tasks still shown as running as stopped, for example after the Claude process was released.</summary>
+        public void StopTrackedTasks()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            foreach (BackgroundTask task in _liveTasks.Values)
+            {
+                _sink.BackgroundTaskChanged(ToInfo(task, "stopped"));
+            }
+
+            _liveTasks.Clear();
+        }
+
+        private static BackgroundTaskInfo ToInfo(BackgroundTask task, string status) => new ()
+        {
+            TaskId = task.TaskId,
+            Description = task.Description,
+            TaskType = task.Kind,
+            Status = status,
+            Summary = status == "running" ? task.Activity : task.Summary,
+            ToolUseId = task.ToolUseId
+        };
+
         public void Close()
         {
             _disposed = true;
@@ -129,6 +211,12 @@ namespace DTech.Parley.Editor.Agents
                     _turn = started.TurnId;
                     _turnResult = new TurnResult();
                     PlanDecision = null;
+                    if (started.IsContinuation)
+                    {
+                        FinishStream();
+                        _sink.Notice(NoticeLevel.Info, "Claude continued after background work.");
+                    }
+
                     break;
                 case BackendEventReceived received:
                     PublishBackendEvent(received.Event);
@@ -187,6 +275,8 @@ namespace DTech.Parley.Editor.Agents
                     break;
                 case PlanLimitsReported limits:
                     _limits.Report(limits);
+                    break;
+                case BackendNotice notice when notice.Code == TurnStarted.ContinuationNotice:
                     break;
                 case BackendNotice notice:
                     _sink.Notice(NoticeLevel.Warning, notice.Message);
