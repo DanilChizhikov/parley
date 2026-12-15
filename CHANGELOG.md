@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Updated the bundled Editor assembly to the latest Parley Core. A Claude Code chat now keeps one Claude process across messages, so background agents and commands keep running between your messages.
+
+### Fixed
+
+- Claude Code continues in the chat on its own when its background agents or commands finish. The reply starts with "Claude continued after background work", and the **Tasks** panel shows each background task until it ends.
+- A message sent while a background task finishes no longer ends with an empty reply.
+- Claude Code replies no longer repeat a sentence.
+- Background tasks saved before the Editor restarted show as stopped instead of running forever.
+
 ## [0.6.1] - 2026-12-14
 
 ### Changed
