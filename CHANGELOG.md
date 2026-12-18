@@ -1,10 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-18
 
 ### Changed
 
-- Updated the bundled Editor assembly to the latest Parley Core. A Claude Code chat now keeps one Claude process across messages, so background agents and commands keep running between your messages.
+- Updated the bundled Editor assembly to the published Parley Core 0.7.0.
+- A Claude Code chat now keeps one Claude process across messages, so background agents and commands keep running between your messages.
 
 ### Fixed
 

@@ -78,7 +78,7 @@ To pin version 0.6.1, use `https://github.com/DanilChizhikov/parley.git#v0.6.1`.
 
 Parley depends on `com.unity.nuget.newtonsoft-json`; Unity installs it automatically.
 
-The package includes Parley Core 0.6.1 as an Editor-only assembly. A `.unitypackage` import also requires
+The package includes Parley Core 0.7.0 as an Editor-only assembly. A `.unitypackage` import also requires
 `com.unity.nuget.newtonsoft-json` 3.2.1 in the target project. See [Core integration](Documentation~/core-integration.md)
 for the pinned build, history migration and credential import.
 
