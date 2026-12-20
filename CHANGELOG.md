@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-20
+
+### Changed
+
+- Updated the bundled Editor assembly to Parley Core 0.8.0.
+
+### Fixed
+
+- Claude Code asks for a revised plan after receiving answers to clarifying questions. Codex skips plan review for turns that leave clarifying questions to answer.
+- An accepted prompt stays in backend session history if you stop the turn after the model starts reasoning.
+
 ## [0.7.0] - 2026-12-18
 
 ### Changed

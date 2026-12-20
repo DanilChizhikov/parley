@@ -74,11 +74,11 @@ project info. You can attach the selection, console errors, a Scene or Game scre
     ```
 3. Unity will automatically import the package.
 
-To pin version 0.6.1, use `https://github.com/DanilChizhikov/parley.git#v0.6.1`.
+To pin version 0.8.0, use `https://github.com/DanilChizhikov/parley.git#v0.8.0`.
 
 Parley depends on `com.unity.nuget.newtonsoft-json`; Unity installs it automatically.
 
-The package includes Parley Core as an Editor-only assembly. A `.unitypackage` import also requires
+The package includes Parley Core 0.8.0 as an Editor-only assembly. A `.unitypackage` import also requires
 `com.unity.nuget.newtonsoft-json` 3.2.1 in the target project. See [Core integration](Documentation~/core-integration.md)
 for the pinned build, history migration and credential import.
 
@@ -479,6 +479,8 @@ about 238k input-token equivalents in Parley, and 18 requests and about 244k in 
 about 340k cache reads over the turn, and a colder prompt cache on the first request took most of that back.
 
 ## Updates
+See the [changelog](CHANGELOG.md) for release notes.
+
 Once per editor session Parley checks for a newer release: a Git tag on GitHub, or a newer version in the registry
 when the package was installed from one. When there is one, the toolbar shows a green **Update Available** dropdown:
 
