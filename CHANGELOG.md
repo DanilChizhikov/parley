@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.1] - 2026-12-28
+
+### Changed
+
+- Updated the bundled Editor assembly to Parley Core 0.8.1.
+
+### Fixed
+
+- Codex Plan mode keeps its native planning instructions while retaining Parley role and skill guidance. Plans and clarifying questions use the native planning workflow instead of falling back to ordinary chat.
+
 ## [0.8.0] - 2026-12-20
 
 ### Changed
