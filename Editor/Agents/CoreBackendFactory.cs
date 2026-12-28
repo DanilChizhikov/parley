@@ -123,6 +123,12 @@ namespace DTech.Parley.Editor.Agents
 
         private PortableBackend CreateCodex(string executable, (string Model, string Effort, string Instructions) selection)
         {
+            CodexOptions options = BuildCodexOptions(executable, selection);
+            return new global::Parley.Core.Codex.CodexBackend(_processes, options);
+        }
+
+        internal CodexOptions BuildCodexOptions(string executable, (string Model, string Effort, string Instructions) selection)
+        {
             CodexApiKey apiKey = null;
             if (_profile.CodexAuthMethod == CodexAuthMethod.ApiKey)
             {
@@ -130,14 +136,13 @@ namespace DTech.Parley.Editor.Agents
                 apiKey = new CodexApiKey(key, _secrets, new CodexCredentialsHome());
             }
 
-            CodexOptions options = new (executable, selection.Model, apiKey)
+            return new CodexOptions(executable, selection.Model, apiKey)
             {
                 ReasoningEffort = selection.Effort,
                 NativeHome = CodexEnvironment.Home(_profile),
-                DeveloperInstructions = selection.Instructions,
+                ThreadDeveloperInstructions = selection.Instructions,
                 UseNativeToolPolicy = true
             };
-            return new global::Parley.Core.Codex.CodexBackend(_processes, options);
         }
 
         private ClaudeAuthProfile BuildClaudeProfile() => new ()
