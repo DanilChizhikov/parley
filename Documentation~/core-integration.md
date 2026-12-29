@@ -1,10 +1,10 @@
 # Parley Core integration
 
 The Unity package includes `Editor/Plugins/Parley.Core.dll` for the Editor on Unity 6000.0.
-The DLL comes from `lib/netstandard2.1/Parley.Core.dll` in `Parley.Core.0.8.1.nupkg`, published with
-[Parley Core 0.8.1](https://github.com/DanilChizhikov/parley-core/releases/tag/0.8.1).
-The assembly identifies revision `dd2538ae6ff650d8d9aaac11f3b5535bd832019f000cf734b5aa776d6841d31b`.
-Its SHA-256 is `e37d74f50adc227fd14073adeeb3a3f1aedce25fa830e0ce68c13379832847f9`.
+The DLL comes from `lib/netstandard2.1/Parley.Core.dll` in `Parley.Core.0.8.2.nupkg`, published with
+[Parley Core 0.8.2](https://github.com/DanilChizhikov/parley-core/releases/tag/0.8.2).
+The assembly identifies revision `13545627919daf36fce13309362840981c22844fac5f09e4ceb5ca3359a03ff5`.
+Its SHA-256 is `78f22e9a70a36b660dd421fb2b400b0771f373330bf2b9ae334c197de6487633`.
 Both the Git UPM package and the release archive import the same DLL and Unity GUID.
 
 Unity copies the earlier chat index and rich transcript snapshots from `Library/Parley/Sessions` to

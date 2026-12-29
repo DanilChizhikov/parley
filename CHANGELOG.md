@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.2] - 2026-12-29
+
+### Changed
+
+- Updated the bundled Editor assembly to the published Parley Core 0.8.2, which fixes Claude Code final tool arguments and structured task results, permission-mode reporting after plan approvals, and successful OpenAI-compatible Plan response reporting.
+
 ## [0.8.1] - 2026-12-28
 
 ### Changed
