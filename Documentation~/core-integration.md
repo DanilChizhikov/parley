@@ -1,11 +1,15 @@
 # Parley Core integration
 
 The Unity package includes `Editor/Plugins/Parley.Core.dll` for the Editor on Unity 6000.0.
-The DLL comes from `lib/netstandard2.1/Parley.Core.dll` in `Parley.Core.0.8.2.nupkg`, published with
-[Parley Core 0.8.2](https://github.com/DanilChizhikov/parley-core/releases/tag/0.8.2).
-The assembly identifies revision `13545627919daf36fce13309362840981c22844fac5f09e4ceb5ca3359a03ff5`.
-Its SHA-256 is `78f22e9a70a36b660dd421fb2b400b0771f373330bf2b9ae334c197de6487633`.
+The DLL comes from `lib/netstandard2.1/Parley.Core.dll` in `Parley.Core.0.9.0.nupkg`, published with
+[Parley Core 0.9.0](https://github.com/DanilChizhikov/parley-core/releases/tag/0.9.0).
+The assembly identifies revision `8dd49c5ef583a475226db61c8c258b5b7015992708e198a1f90c7e523204d32b`.
+The DLL SHA-256 is `6251d1e8bf1abafd12af6d82fac6cc1e3ab90797321e416549bf06de14f89911`.
+The published NuGet package SHA-256 is `cbef366840dae803158ef8477199b8ccc09e31b51ca141592d565cedeb8a8a95`.
 Both the Git UPM package and the release archive import the same DLL and Unity GUID.
+
+Core 0.9.0 includes experimental Personal Dot relay and persistence contracts for host integrations.
+This Unity package bundles those contracts but does not expose a Personal Dot interface or configure a relay.
 
 Unity copies the earlier chat index and rich transcript snapshots from `Library/Parley/Sessions` to
 `.parley/unity/sessions`. Opening an earlier conversation for a new turn imports its backend history into
