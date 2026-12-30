@@ -158,17 +158,77 @@ class PrepareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No Unity test results"):
             ci.verify_results(results)
         file = results / "editmode-results.xml"
-        file.write_text('<test-run total="3" skipped="3" failed="0" result="Passed" />')
+        file.write_text(
+            '<test-run total="1" skipped="1" failed="0" result="Skipped:Ignored">'
+            '<test-case result="Skipped" label="Ignored" /></test-run>'
+        )
         with self.assertRaisesRegex(ValueError, "ran no tests"):
             ci.verify_results(results)
-        file.write_text('<test-run total="3" skipped="2" failed="1" result="Failed" />')
+        file.write_text('<test-run total="1" skipped="0" failed="1" result="Failed" />')
         with self.assertRaisesRegex(ValueError, "failed=1"):
             ci.verify_results(results)
-        file.write_text('<test-run total="3" skipped="2" failed="0" result="Failed" />')
+        file.write_text('<test-run total="1" skipped="0" failed="0" result="Failed" />')
         with self.assertRaisesRegex(ValueError, "result=Failed"):
             ci.verify_results(results)
-        file.write_text('<test-run total="3" skipped="2" failed="0" result="Passed" />')
+        file.write_text(
+            '<test-run total="1" failed="0" result="Passed">'
+            '<test-case result="Passed" /></test-run>'
+        )
         ci.verify_results(results)
+
+    def test_verify_accepts_mixed_ignored_nunit_results(self):
+        results = self.root / "artifacts"
+        results.mkdir()
+        file = results / "editmode-results.xml"
+        for root_result in ("Passed", "Skipped:Ignored"):
+            with self.subTest(root_result=root_result):
+                file.write_text(
+                    f'<test-run total="3" passed="2" skipped="1" failed="0" inconclusive="0" result="{root_result}">'
+                    '<test-suite result="Skipped" label="Ignored" total="3" passed="2" skipped="1" failed="0">'
+                    '<test-case result="Passed" /><test-case result="Passed" />'
+                    '<test-case result="Skipped" label="Ignored"><reason><message>Platform only</message></reason></test-case>'
+                    '</test-suite></test-run>'
+                )
+                ci.verify_results(results)
+
+    def test_verify_rejects_unexpected_results_and_inconsistent_counts(self):
+        results = self.root / "artifacts"
+        results.mkdir()
+        file = results / "editmode-results.xml"
+        valid = (
+            '<test-run total="2" passed="1" skipped="1" failed="0" inconclusive="0" result="Skipped:Ignored">'
+            '<test-suite result="Skipped" label="Ignored" total="2" passed="1" skipped="1" failed="0">'
+            '<test-case result="Passed" /><test-case result="Skipped" label="Ignored" />'
+            '</test-suite></test-run>'
+        )
+        invalid = (
+            valid.replace('total="2"', 'total="3"', 1),
+            valid.replace('passed="1"', 'passed="2"', 1),
+            valid.replace('skipped="1"', 'skipped="-1"', 1),
+            valid.replace('failed="0"', 'failed="1"', 1),
+            valid.replace('inconclusive="0"', 'inconclusive="1"', 1),
+            valid.replace('failed="0"', 'failed="0" errors="1"', 1),
+            valid.replace('failed="0" ', '', 1),
+            valid.replace('total="2"', 'total="nope"', 1),
+            valid.replace('failed="0">', 'failed="1">', 1),
+            valid.replace('result="Skipped:Ignored"', 'result="Inconclusive"', 1),
+            valid.replace('label="Ignored" />', 'label="Explicit" />'),
+            valid.replace('label="Ignored" />', 'label="Error" />'),
+            valid.replace('<test-case result="Passed" />', '<test-case result="Failed" />'),
+            valid.replace('<test-case result="Passed" />', '<test-case result="Inconclusive" />'),
+            valid.replace('<test-case result="Passed" />', '<test-case result="Passed"><failure /></test-case>'),
+            valid.replace('<test-case result="Passed" />', ''),
+            valid.replace('total="2" passed="1" skipped="1" failed="0">', 'total="3" passed="1" skipped="1" failed="0">'),
+            '<test-run total="1" passed="1" skipped="0" failed="0" result="Skipped:Ignored">'
+            '<test-case result="Passed" /></test-run>',
+            '<test-run total="1" passed="1" failed="0" result="Passed" />',
+            '<test-run total="-1" failed="0" result="Passed" />',
+        )
+        for xml in invalid:
+            with self.subTest(xml=xml):
+                file.write_text(xml)
+                with self.assertRaises(ValueError):
+                    ci.verify_results(results)
 
 
 if __name__ == "__main__":

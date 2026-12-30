@@ -363,6 +363,17 @@ def prepare(root, project, info):
     print(f"Prepared Unity {version} project with {len(sources)} tracked package files")
 
 
+def nunit_outcome(node):
+    result, label = node.get("result"), node.get("label")
+    if result == "Passed" and not label:
+        return "passed"
+    if result == "Skipped" and label == "Ignored":
+        return "skipped"
+    if result == "Skipped:Ignored" and label in (None, "", "Ignored"):
+        return "skipped"
+    return None
+
+
 def verify_results(directory):
     files = sorted(directory.rglob("*-results.xml"))
     if not files:
@@ -372,16 +383,37 @@ def verify_results(directory):
         run = ET.parse(path).getroot()
         if run.tag != "test-run":
             fail(f"{path}: expected NUnit test-run result")
-        total = int(run.attrib["total"])
-        skipped = int(run.get("skipped", "0"))
-        failed = int(run.attrib["failed"])
-        if failed != 0 or run.get("result") != "Passed":
-            fail(f"{path}: test result={run.get('result')}, failed={failed}")
-        if total < 0 or skipped < 0 or skipped > total:
-            fail(f"{path}: invalid NUnit counts")
-        count = total - skipped
-        print(f"{path}: total={total}, skipped={skipped}, executed={count}")
-        executed += count
+        # Unity's older NUnit adapter can propagate Ignored to the run and suites
+        # even when other tests passed. Verify the actual leaf outcomes instead.
+        aggregates = [run, *run.iter("test-suite")]
+        cases = list(run.iter("test-case"))
+        for node in [*aggregates, *cases]:
+            failed = int(node.get("failed", "0"))
+            inconclusive = int(node.get("inconclusive", "0"))
+            errors = int(node.get("errors", "0"))
+            if (
+                nunit_outcome(node) is None or failed or inconclusive or errors
+                or node.find("failure") is not None
+            ):
+                fail(
+                    f"{path}: test result={node.get('result')}, label={node.get('label')}, "
+                    f"failed={failed}, inconclusive={inconclusive}, errors={errors}"
+                )
+        for node in aggregates:
+            outcomes = [nunit_outcome(case) for case in node.iter("test-case")]
+            counts = {"total": len(outcomes), "passed": outcomes.count("passed"), "skipped": outcomes.count("skipped")}
+            if node is run and ("total" not in node.attrib or "failed" not in node.attrib):
+                fail(f"{path}: missing NUnit counts")
+            for key, expected in counts.items():
+                if key in node.attrib or (node is run and key == "skipped"):
+                    if int(node.get(key, "0")) != expected:
+                        fail(f"{path}: inconsistent NUnit {key} count")
+            if nunit_outcome(node) == "skipped" and counts["skipped"] == 0:
+                fail(f"{path}: ignored NUnit result without skipped tests")
+        passed = sum(nunit_outcome(case) == "passed" for case in cases)
+        skipped = len(cases) - passed
+        print(f"{path}: total={len(cases)}, skipped={skipped}, executed={passed}")
+        executed += passed
     if executed == 0:
         fail("Detected test mode ran no tests; check compilation and assembly constraints")
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0] - 2026-12-30
+
+### Changed
+
+- Updated the bundled Editor-only assembly to the published Parley Core 0.9.0. It includes experimental Personal Dot relay and durable conversation contracts for host integrations; this Unity package does not add a Personal Dot interface.
+
+### Fixed
+
+- Unity CI accepts explicit NUnit ignored-test outcomes while continuing to reject failed or inconsistent results and test modes with no executed tests.
+
 ## [0.8.2] - 2026-12-29
 
 ### Changed
