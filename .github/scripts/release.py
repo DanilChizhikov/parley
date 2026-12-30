@@ -234,11 +234,50 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def render_notes(repository, info, notes, artifact):
+    tag = info["tag"]
+    require(artifact.is_file() and not artifact.is_symlink() and artifact.name == info["artifact_name"] and
+            artifact.stat().st_size > 0, "Missing or incorrectly named Unity package artifact.")
+    base = f"https://github.com/{repository}"
+    url = f"{base}/releases/download/{tag}/{artifact.name}"
+    version = tuple(map(int, info["version"].split(".")))
+    previous = next((candidate for candidate in git("tag", "--merged", "HEAD", "--sort=-version:refname").splitlines()
+                     if re.fullmatch(rf"v{VERSION}", candidate) and
+                     tuple(map(int, candidate[1:].split("."))) < version), None)
+    body = [
+        f"## Stable · Parley Unity {tag}",
+        "",
+        "For Unity 6000.0 and later. See the [installation guide](" + base + "/tree/" + tag + "#getting-started) for provider requirements.",
+        "",
+        "## Download",
+        "",
+        "| Installation method | Package |",
+        "| --- | --- |",
+        f"| Unity Package Manager (Git URL) | `{base}.git#{tag}` |",
+        f"| Unity package import | [{artifact.name}]({url}) |",
+        "",
+        "The Unity Package Manager resolves dependencies automatically. A manual unitypackage import also requires `com.unity.nuget.newtonsoft-json` in the target project.",
+        "",
+        "## SHA-256",
+        "",
+        "```text",
+        f"{sha256(artifact)}  {artifact.name}",
+        "```",
+        "",
+        "## Changelog",
+        "",
+        notes.rstrip(),
+    ]
+    if previous:
+        body.extend(["", f"**Full comparison:** [{previous}...{tag}]({base}/compare/{previous}...{tag})"])
+    return "\n".join(body) + "\n"
+
+
 def verify_release(repository, tag, release, artifact, notes, draft=False):
     expected_state = "draft" if draft else "published"
     require(release["isDraft"] == draft and not release["isPrerelease"], f"Release is not a stable {expected_state} release.")
     require(release["name"] == tag and (release.get("body") or "").rstrip("\r\n") == notes.rstrip("\r\n"),
-            "Release title or notes differ from CHANGELOG.md.")
+            "Release title or notes differ from the generated changelog and download description.")
     asset = validate_release_assets(release, artifact)
     digest = asset.get("digest")
     expected_digest = "sha256:" + sha256(artifact)
@@ -294,6 +333,8 @@ def main():
     require(args.mode != "start" or args.source is not None, "--source is required for release start.")
     require(args.mode != "publish" or args.artifact is not None, "--artifact is required for publication.")
     repository, info, notes, head, tag_target = release_info(args)
+    if args.mode == "publish":
+        notes = render_notes(repository, info, notes, args.artifact)
     args.notes.write_text(notes, encoding="utf-8")
     if args.mode == "publish":
         publish_release(repository, info, args.notes, notes, head, tag_target, args.artifact)

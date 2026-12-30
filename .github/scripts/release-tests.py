@@ -141,6 +141,52 @@ class ReleaseTests(unittest.TestCase):
             RELEASE_HELPER.publish_release("Owner/Repo", info, self.notes, notes, head, None, artifact)
             self.assertTrue(any("--draft=false" in call.args for call in calls.call_args_list))
 
+    def test_render_notes_links_hash_and_comparison_from_actual_package(self):
+        artifact = self.root / "com.example.package.1.2.3.unitypackage"
+        artifact.write_bytes(b"fixture package")
+        info = {"tag": "v1.2.3", "version": "1.2.3", "artifact_name": artifact.name}
+        notes = "### Fixed\n\n- Corrected behavior.\n"
+        with patch.object(RELEASE_HELPER, "git", return_value="v1.2.2"):
+            first = RELEASE_HELPER.render_notes("Owner/Repo", info, notes, artifact)
+            self.assertEqual(first, RELEASE_HELPER.render_notes("Owner/Repo", info, notes, artifact))
+        self.assertIn(f"releases/download/v1.2.3/{artifact.name}", first)
+        self.assertIn("https://github.com/Owner/Repo.git#v1.2.3", first)
+        self.assertIn("compare/v1.2.2...v1.2.3", first)
+        self.assertIn(hashlib.sha256(artifact.read_bytes()).hexdigest() + "  " + artifact.name, first)
+        self.assertIn(notes, first)
+        with patch.object(RELEASE_HELPER, "git", return_value=""):
+            self.assertNotIn("compare/", RELEASE_HELPER.render_notes("Owner/Repo", info, notes, artifact))
+        artifact.write_bytes(b"")
+        with self.assertRaisesRegex(RELEASE_HELPER.ReleaseError, "artifact"):
+            RELEASE_HELPER.render_notes("Owner/Repo", info, notes, artifact)
+
+    def test_publish_entrypoint_passes_rendered_notes_to_publication(self):
+        info = self.run_release()
+        self.git("add", "package.json")
+        self.git("commit", "-m", "updated version")
+        asset = self.root / info["artifact_name"]
+        asset.write_bytes(b"fixture package")
+        argv = ["release.py", "publish", "--branch", "release/1.2.3", "--notes", str(self.notes),
+                "--artifact", str(asset)]
+        cwd = Path.cwd()
+        try:
+            os.chdir(self.repo)
+            with patch.dict(os.environ, self.env, clear=True), patch.object(sys, "argv", argv), \
+                    patch.object(RELEASE_HELPER, "publish_release") as publish, patch("builtins.print"):
+                RELEASE_HELPER.main()
+            repository, published_info, notes_path, notes, _, _, artifact = publish.call_args.args
+            self.assertEqual(repository, self.env["GITHUB_REPOSITORY"])
+            self.assertEqual(published_info, info)
+            self.assertEqual(notes_path, self.notes)
+            self.assertEqual(artifact, asset)
+            self.assertEqual(notes, self.notes.read_text())
+            self.assertIn("## Download", notes)
+            self.assertIn("## SHA-256", notes)
+            self.assertIn("- New behavior.", notes)
+            self.assertNotIn("Older behavior.", notes)
+        finally:
+            os.chdir(cwd)
+
     def test_draft_fallback_download_checks_exact_bytes(self):
         artifact = self.root / "com.example.package.1.2.3.unitypackage"
         artifact.write_bytes(b"correct package")
