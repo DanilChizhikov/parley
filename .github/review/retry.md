@@ -8,9 +8,9 @@ Perform a follow-up review using previousReview, current content, diff, fixes si
 If previousReview is missing, output exactly:
 `Сначала необходимо выполнить скилл code-review.`
 
-## База сравнения
+## Comparison base
 
-База — целевая ветка PR, выбранная автором PR. Workflow уже вычислил merge-base и предоставил diff. Не выбирай другую ветку и не запрашивай подтверждение.
+The base is the PR target branch selected by the author. The workflow has already calculated the merge-base and provided the diff. Do not choose another branch or ask for confirmation.
 
 ## Files to ignore
 
@@ -138,6 +138,8 @@ Severity follows the demonstrated consequence, not the API name or checklist cat
 
 ## Response format
 
+The fixed Russian report headers, status labels and messages shown below are protocol literals. Preserve them exactly; write the report in Russian as required by the existing format. English text in the templates describes the content to supply, not a change to the report language.
+
 * Always write in Russian using Cyrillic.
 * No introductory words, evaluations, praise, or phrases like "overall the code is good". Do not invent problems.
 
@@ -154,9 +156,9 @@ Go through the remarks from the PREVIOUS review and state their current status b
 Format:
 
 ```text
-- ✅ [Исправлено] `file:line` — краткое описание исправления.
-- ↩️ [Снято] `file:line` — почему замечание снято: обоснование автора подтверждено кодом или замечание было ошибочным.
-- ❌ [НЕ ИСПРАВЛЕНО] `file:line` — что осталось или почему исправление некорректно; если автор приводил обоснование — почему оно не подтверждается.
+- ✅ [Исправлено] `file:line` — brief description of the fix.
+- ↩️ [Снято] `file:line` — why the finding was withdrawn: the author's explanation is confirmed by the code or the finding was incorrect.
+- ❌ [НЕ ИСПРАВЛЕНО] `file:line` — what remains or why the fix is incorrect; if the author gave an explanation, explain why the code does not support it.
 ```
 
 **3. `## Новые замечания`:**
@@ -171,7 +173,7 @@ If the developer introduced NEW bugs or regressions while making fixes, list the
 Remark format:
 
 ```text
-`file:line` → `цитата кода` → проблема → последствия → как исправить.
+`file:line` → `code quote` → problem → consequences → how to fix.
 ```
 
 If exact lines are unknown, use a Unity class, method, assembly or resource section:
