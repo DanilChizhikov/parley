@@ -1,15 +1,15 @@
-# Parley: контекст ревью
+# Parley review context
 
-Parley — UPM-пакет com.dtech.parley для Unity 6000.0+. Основная сборка Editor/com.dtech.parley.editor.asmdef ограничена платформой Editor. Зависимость пакета — com.unity.nuget.newtonsoft-json; точные версии смотри в package.json.
+Parley is the UPM package `com.dtech.parley` for Unity 6000.0+. The main assembly, `Editor/com.dtech.parley.editor.asmdef`, is restricted to the Editor platform. The package depends on `com.unity.nuget.newtonsoft-json`; see `package.json` for exact versions.
 
-Окно Editor использует UI Toolkit. Бэкенды Claude Code и Codex запускают CLI-процессы; локальный бэкенд работает через OpenAI-совместимый HTTP API. Общие системы обслуживают сессии, MCP, инструменты, разрешения и пользовательские настройки.
+The Editor window uses UI Toolkit. The Claude Code and Codex backends launch CLI processes; the local backend uses an OpenAI-compatible HTTP API. Shared systems handle sessions, MCP, tools, permissions and user preferences.
 
-Существующие контракты используют System.Threading.Tasks.Task и CancellationToken. UniTask, Zenject/VContainer и DOTween не являются заявленными зависимостями: не требуй их введения или миграции существующего кода.
+Existing contracts use `System.Threading.Tasks.Task` and `CancellationToken`. UniTask, Zenject/VContainer and DOTween are not declared dependencies: do not require introducing them or migrating existing code to them.
 
-Проверь существующие MainThread, ChildProcess, ProcessReaper, ProcessJanitor и ReloadGuard перед замечаниями о потоках, процессах и перезагрузке домена. Прочитай вызывающий код и владельца ресурсов: имя метода само по себе ничего не доказывает.
+Inspect the existing `MainThread`, `ChildProcess`, `ProcessReaper`, `ProcessJanitor` and `ReloadGuard` before making findings about threads, processes or domain reload. Read the calling code and resource owner; a method name alone proves nothing.
 
-Проверь сохранность настроек и сессий, границы доверия проекта, разрешения инструментов, обработку секретов и совместимость запуска процессов на macOS, Windows и Linux, когда изменения затрагивают эти пути.
+When changes affect these paths, check preservation of settings and sessions, project trust boundaries, tool permissions, secret handling and compatibility of process launching on macOS, Windows and Linux.
 
-Не требуй серверной валидации игровой валюты, IAP, URP, IL2CPP или оптимизаций мобильного игрового цикла для Editor-кода. Учитывай такие критерии только при наличии соответствующего изменённого кода.
+Do not require server validation of game currency, IAP, URP, IL2CPP or mobile gameplay-loop optimizations for Editor code. Apply such criteria only when the relevant code is actually changed.
 
-Проверки C# выполняются через Unity EditMode Test Runner; CI использует Unity 6000.0.63f1. Не предлагай dotnet CLI. Проверки самой автоматизации: node --test .github/review/review.test.cjs. Не утверждай, что тесты запускались, если доступны только код и diff.
+C# verification uses the Unity EditMode Test Runner; CI uses Unity 6000.0.63f1. Do not suggest the dotnet CLI. Test the review automation itself with `node --test .github/review/review.test.cjs`. Do not claim that tests ran if only code and diff are available.

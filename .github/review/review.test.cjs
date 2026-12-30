@@ -1104,9 +1104,9 @@ test('workflow допускает все команды обработчика �
 
 test('инструкции проверки требуют отсева недоказанных замечаний и сохранения retry-статусов', () => {
   const messages = prompt({ baseRef: 'develop', base, head, files: [], draft: report() });
-  assert.match(messages[0].content, /Удаляй ложные замечания/);
-  assert.match(messages[0].content, /Не добавляй новые замечания/);
-  assert.match(messages[0].content, /сохрани статус каждого замечания/);
+  assert.match(messages[0].content, /Remove false findings and findings that cannot be proven from the available code/);
+  assert.match(messages[0].content, /Do not add new findings that were not present in the draft/);
+  assert.match(messages[0].content, /preserve the status of every finding from `previousReview`/);
   assert.equal(JSON.parse(messages[1].content).draftReview, report());
 });
 
